@@ -819,3 +819,104 @@ async def test_dashboard_lists_not_asking_for_allowlist_names_offer_no_typesafe_
     )
 
     assert {model["id"] for model in response["data"]}.isdisjoint({"typesafe/*", *_priced_jev_models()})
+
+
+_STORED_OPENROUTER_CREDENTIAL: Final = "openrouter"
+
+
+def _stored_credential_wildcard_router(monkeypatch: pytest.MonkeyPatch, api_key: str) -> None:
+    from litellm.types.utils import CredentialItem
+
+    monkeypatch.setattr(litellm, "check_provider_endpoint", True)
+    monkeypatch.setattr(
+        litellm,
+        "credential_list",
+        [
+            CredentialItem(
+                credential_name=_STORED_OPENROUTER_CREDENTIAL, credential_values={"api_key": api_key}, credential_info={}
+            )
+        ],
+    )
+    monkeypatch.setattr(proxy_server, "general_settings", {})
+    monkeypatch.setattr(proxy_server, "user_model", None)
+    monkeypatch.setattr(proxy_server, "prisma_client", None)
+    monkeypatch.setattr(
+        proxy_server,
+        "llm_router",
+        litellm.Router(
+            model_list=[
+                {
+                    "model_name": "openrouter/*",
+                    "litellm_params": {
+                        "model": "openrouter/*",
+                        "litellm_credential_name": _STORED_OPENROUTER_CREDENTIAL,
+                    },
+                }
+            ]
+        ),
+    )
+
+
+async def _listed_ids() -> list[str]:
+    admin: Final = UserAPIKeyAuth(api_key="sk-test-key", user_id="admin", user_role=LitellmUserRoles.PROXY_ADMIN)
+    response: Final = await proxy_server.model_list(user_api_key_dict=admin)
+    return [str(model["id"]) for model in response["data"]]
+
+
+@pytest.mark.asyncio
+async def test_a_stored_credential_wildcard_lists_the_live_openrouter_catalogue_not_the_wildcard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api_key: Final = "sk-or-v1-stored-credential-listing"
+    _stored_credential_wildcard_router(monkeypatch, api_key)
+
+    with respx.mock() as respx_mock:
+        catalogue_route: Final = respx_mock.get(f"{OPENROUTER_BASE}/models/user").mock(
+            return_value=httpx.Response(
+                200, json={"data": [{"id": "anthropic/claude-sonnet-4"}, {"id": "meta-llama/llama-3.1-8b-instruct"}]}
+            )
+        )
+        listed_ids: Final = await _listed_ids()
+        listed_again: Final = await _listed_ids()
+
+    assert sorted(listed_ids) == ["openrouter/anthropic/claude-sonnet-4", "openrouter/meta-llama/llama-3.1-8b-instruct"]
+    assert "openrouter/*" not in listed_ids
+    assert listed_again == listed_ids
+    assert catalogue_route.calls.last.request.headers["authorization"] == f"Bearer {api_key}"
+    assert catalogue_route.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_an_unreachable_openrouter_catalogue_lists_no_models_instead_of_failing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _stored_credential_wildcard_router(monkeypatch, "sk-or-v1-stored-credential-outage")
+
+    with respx.mock() as respx_mock:
+        respx_mock.get(f"{OPENROUTER_BASE}/models/user").mock(return_value=httpx.Response(503))
+        listed_ids: Final = await _listed_ids()
+
+    assert listed_ids == []
+
+
+@pytest.mark.asyncio
+async def test_a_configured_wildcard_route_name_is_never_listed_as_a_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(litellm, "check_provider_endpoint", False)
+    monkeypatch.setattr(proxy_server, "general_settings", {})
+    monkeypatch.setattr(proxy_server, "user_model", None)
+    monkeypatch.setattr(proxy_server, "prisma_client", None)
+    monkeypatch.setattr(
+        proxy_server,
+        "llm_router",
+        litellm.Router(
+            model_list=[
+                {"model_name": "gpt-4o", "litellm_params": {"model": "openai/gpt-4o", "api_key": "sk-fake"}},
+                {"model_name": "m5mac/*", "litellm_params": {"model": "openai/*", "api_key": "sk-fake"}},
+            ]
+        ),
+    )
+
+    listed_ids: Final = await _listed_ids()
+
+    assert "gpt-4o" in listed_ids
+    assert not [model for model in listed_ids if model.endswith("/*")]
