@@ -251,6 +251,7 @@ class DeepInfraConfig(OpenAIGPTConfig):
 
         listing: Final = _DeepInfraModelList.model_validate(response.json())
         return [f"deepinfra/{entry.id}" for entry in listing.data if entry.id]  # mutable-ok: list[str] contract
+
     def get_openai_compatible_provider_info(
         self,
         api_base: str | None,

@@ -833,7 +833,9 @@ def _stored_credential_wildcard_router(monkeypatch: pytest.MonkeyPatch, api_key:
         "credential_list",
         [
             CredentialItem(
-                credential_name=_STORED_OPENROUTER_CREDENTIAL, credential_values={"api_key": api_key}, credential_info={}
+                credential_name=_STORED_OPENROUTER_CREDENTIAL,
+                credential_values={"api_key": api_key},
+                credential_info={},
             )
         ],
     )

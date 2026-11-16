@@ -1429,9 +1429,7 @@ async def test_update_database_and_spend_counters_updates_counters_after_db_upda
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("model_info", "expected_budget_cost"), [({"exclude_from_budgets": True}, 0.0), ({}, 0.2)]
-)
+@pytest.mark.parametrize(("model_info", "expected_budget_cost"), [({"exclude_from_budgets": True}, 0.0), ({}, 0.2)])
 async def test_update_database_and_spend_counters_keeps_budget_excluded_cost_out_of_counters(
     model_info, expected_budget_cost
 ):
