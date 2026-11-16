@@ -557,7 +557,10 @@ cost_margin_config: Dict[
 # Global: {"global": 0.05} = 5% global margin on all providers
 # Combined: {"vertex_ai": {"percentage": 0.08, "fixed_amount": 0.0005}}
 custom_prompt_dict: Dict[str, dict] = {}
-check_provider_endpoint = False
+# Homelab: LITELLM_CHECK_PROVIDER_ENDPOINT=true (set in the image) makes a wildcard deployment such as
+# openrouter/* list the provider's live catalogue in /v1/models. The proxy database cannot switch this
+# (it is not in LITELLM_SETTINGS_SAFE_DB_OVERRIDES), and a listing that fails returns no models, not an error.
+check_provider_endpoint = os.getenv("LITELLM_CHECK_PROVIDER_ENDPOINT", "false").lower() == "true"
 
 
 ####### THREAD-SPECIFIC DATA ####################
