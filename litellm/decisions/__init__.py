@@ -1,3 +1,3 @@
-from litellm.decisions.main import adecisions
+from litellm.decisions.main import adecisions, decisions
 
-__all__ = ("adecisions",)
+__all__ = ["adecisions", "decisions"]

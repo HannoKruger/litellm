@@ -1,6 +1,6 @@
 import json
 from collections.abc import Coroutine, Mapping
-from typing import Any, Final, Literal, cast, overload
+from typing import Final, Literal, cast, overload
 
 import httpx
 from pydantic import BaseModel
@@ -73,7 +73,7 @@ class DeepInfraConfig(OpenAIGPTConfig):
         tools: list | None = None,
         tool_choice: str | dict | None = None,
     ) -> None:
-        locals_: Final = locals().copy()
+        locals_: Final[Mapping[str, object]] = dict(locals())
         for key, value in locals_.items():
             if key != "self" and value is not None:
                 setattr(self.__class__, key, value)
@@ -156,7 +156,8 @@ class DeepInfraConfig(OpenAIGPTConfig):
         - Input:  {"role": "tool", "content": [{"type": "text", "text": "result"}]}
         - Output: {"role": "tool", "content": "[{\"type\": \"text\", \"text\": \"result\"}]"}
         """
-        for message in messages:
+        copied_messages: Final = [message.copy() for message in messages]
+        for message in copied_messages:
             if message.get("role") == "tool":
                 content = message.get("content")
 
@@ -175,12 +176,12 @@ class DeepInfraConfig(OpenAIGPTConfig):
                         # For complex content, serialize the entire array as JSON string
                         message["content"] = json.dumps(content)
 
-        return messages
+        return copied_messages
 
     @overload
     def _transform_messages(
         self, messages: list[AllMessageValues], model: str, is_async: Literal[True]
-    ) -> Coroutine[Any, Any, list[AllMessageValues]]: ...
+    ) -> Coroutine[object, object, list[AllMessageValues]]: ...
 
     @overload
     def _transform_messages(
@@ -192,7 +193,7 @@ class DeepInfraConfig(OpenAIGPTConfig):
 
     def _transform_messages(
         self, messages: list[AllMessageValues], model: str, is_async: bool = False
-    ) -> list[AllMessageValues] | Coroutine[Any, Any, list[AllMessageValues]]:
+    ) -> list[AllMessageValues] | Coroutine[object, object, list[AllMessageValues]]:
         """
         Transform messages for DeepInfra compatibility.
         Handles both sync and async transformations.
@@ -250,3 +251,9 @@ class DeepInfraConfig(OpenAIGPTConfig):
 
         listing: Final = _DeepInfraModelList.model_validate(response.json())
         return [f"deepinfra/{entry.id}" for entry in listing.data if entry.id]  # mutable-ok: list[str] contract
+    def get_openai_compatible_provider_info(
+        self,
+        api_base: str | None,
+        api_key: str | None,
+    ) -> tuple[str | None, str | None]:
+        return self._get_openai_compatible_provider_info(api_base, api_key)

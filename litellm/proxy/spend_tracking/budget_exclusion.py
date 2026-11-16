@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from litellm.router import Router
 
 EXCLUDE_FROM_BUDGETS_FLAG: Final = "exclude_from_budgets"
+EXCLUDED_FROM_BUDGETS_METADATA_KEY: Final = "accounting_excluded_from_budgets"
 
 
 def _field(mapping: object, key: str) -> object:
