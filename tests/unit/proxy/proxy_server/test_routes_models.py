@@ -119,6 +119,36 @@ def test_get_models_happy_path(client, auth_as, patched_models, path):
     }
 
 
+@pytest.mark.parametrize("tagging_enabled", [True, False])
+def test_get_models_tags_each_model_with_its_provider_prefix(
+    client, auth_as, patched_models, monkeypatch, tagging_enabled
+):
+    """Open WebUI's model picker filters on each row's tags, so with tagging on a model is tagged with the
+    part of its id before the first "/", and a model whose id has no prefix carries no tag."""
+
+    async def _models_with_prefixes(**kwargs):
+        return ["openrouter/z-ai/glm-5.3", "m5mac/qwen3-14b", "deepseek-v4-flash"]
+
+    monkeypatch.setattr(proxy_utils, "get_available_models_for_user", _models_with_prefixes)
+    monkeypatch.setattr(litellm, "tag_models_by_provider", tagging_enabled)
+
+    with auth_as():
+        response = client.get("/v1/models")
+
+    assert response.status_code == 200
+    tags_by_model = {row["id"]: row.get("tags") for row in response.json()["data"]}
+    expected = (
+        {
+            "openrouter/z-ai/glm-5.3": [{"name": "openrouter"}],
+            "m5mac/qwen3-14b": [{"name": "m5mac"}],
+            "deepseek-v4-flash": None,
+        }
+        if tagging_enabled
+        else dict.fromkeys(tags_by_model)
+    )
+    assert tags_by_model == expected
+
+
 @pytest.mark.parametrize("path", ["/v1/models", "/models"])
 def test_get_models_anthropic_format_when_header_present(client, auth_as, patched_models, path):
     """Pins: ``GET /v1/models`` returns the Anthropic-native models shape when

@@ -561,6 +561,9 @@ custom_prompt_dict: Dict[str, dict] = {}
 # openrouter/* list the provider's live catalogue in /v1/models. The proxy database cannot switch this
 # (it is not in LITELLM_SETTINGS_SAFE_DB_OVERRIDES), and a listing that fails returns no models, not an error.
 check_provider_endpoint = os.getenv("LITELLM_CHECK_PROVIDER_ENDPOINT", "false").lower() == "true"
+# Homelab: LITELLM_TAG_MODELS_BY_PROVIDER=true (set in the image) tags each /v1/models row with the part of its id
+# before the first "/" (openrouter, m5mac), in the [{"name": ...}] shape Open WebUI's model picker filters on.
+tag_models_by_provider = os.getenv("LITELLM_TAG_MODELS_BY_PROVIDER", "false").lower() == "true"
 
 
 ####### THREAD-SPECIFIC DATA ####################

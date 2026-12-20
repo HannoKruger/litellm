@@ -13048,6 +13048,9 @@ def _listed_model_info(
         llm_router=llm_router,
     )
     model_info["id"] = response_id
+    provider_prefix, separator, _ = response_id.partition("/")
+    if litellm.tag_models_by_provider and separator and provider_prefix:
+        model_info["tags"] = [{"name": provider_prefix}]
     return model_info
 
 

@@ -180,6 +180,7 @@ ENV PATH="/app/.venv/bin:${PATH}" \
     HOME=/app \
     LITELLM_NON_ROOT=true \
     LITELLM_CHECK_PROVIDER_ENDPOINT=true \
+    LITELLM_TAG_MODELS_BY_PROVIDER=true \
     PRISMA_BINARY_CACHE_DIR=/opt/prisma/binaries \
     PRISMA_CLI_PATH=/opt/prisma/binaries/node_modules/.bin/prisma \
     PRISMA_CLI_QUERY_ENGINE_TYPE=binary \
