@@ -12432,3 +12432,18 @@ async def test_post_deployment_failure_reaches_the_legacy_hook_and_keeps_the_rea
     assert type(recorder.failures[0]) is type(raised.value)
     assert recorder.failures[0] is not raised.value
     assert seen == (["v2", "legacy"] if with_v2 else ["legacy"])
+
+
+def test_available_models_cache_forgets_a_provider_listing_after_its_ttl():
+    from litellm.types.router import LiteLLM_Params
+    from litellm.utils import AvailableModelsCache
+
+    now = [1_000.0]
+    cache = AvailableModelsCache(ttl_seconds=300, clock=lambda: now[0])
+    params = LiteLLM_Params(model="anthropic/*", api_base="http://provider.invalid")
+    cache.set_cached_model_info("anthropic", params, ["anthropic/claude-retired"])
+
+    now[0] += 299
+    assert cache.get_cached_model_info("anthropic", params) == ["anthropic/claude-retired"]
+    now[0] += 2
+    assert cache.get_cached_model_info("anthropic", params) is None
