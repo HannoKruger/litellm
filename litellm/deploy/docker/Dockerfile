@@ -205,6 +205,7 @@ COPY --from=builder /app/litellm/proxy/prisma_migration.py /app/litellm/proxy/pr
 # supply code. Baking it into the image is what lets the Dokploy file mount go
 # away: code ships with the image, configuration lives in the proxy's Postgres.
 COPY --from=builder /app/provider_pricing.py /app/provider_pricing.py
+COPY --from=builder /app/background_yield.py /app/background_yield.py
 # Homelab: the Dokploy application still runs `/app/docker/prod_entrypoint.sh --port 4000`,
 # the entrypoint path from before the upstream layout change. Keep that path working.
 RUN mkdir -p /app/docker && \
