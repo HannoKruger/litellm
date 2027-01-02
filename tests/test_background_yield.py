@@ -1,6 +1,9 @@
+import asyncio
+
 import pytest
 
-from background_yield import LONGEST_REQUEST_SECONDS, QUIET_SECONDS, BackgroundYield
+import background_yield
+from background_yield import LONGEST_REQUEST_SECONDS, BackgroundYield
 from litellm.proxy._types import ProxyException, UserAPIKeyAuth
 
 SHARED_MODEL = "hannespc/some-model"
@@ -19,6 +22,11 @@ class _Clock:
 @pytest.fixture
 def clock() -> _Clock:
     return _Clock()
+
+
+@pytest.fixture(autouse=True)
+def short_hold(monkeypatch) -> None:
+    monkeypatch.setattr(background_yield, "LONGEST_HOLD_SECONDS", 0.05)
 
 
 @pytest.fixture
@@ -45,17 +53,21 @@ async def test_background_work_runs_when_nobody_else_is_busy(gate):
 
 
 @pytest.mark.asyncio
-async def test_background_work_waits_while_a_person_is_served(gate, clock):
+async def test_background_work_is_sent_back_when_a_person_stays_busy(gate):
     await _ask(gate, PERSON)
-    clock.now += QUIET_SECONDS * 2
 
-    assert await _refused_for(gate) == QUIET_SECONDS
+    assert await _refused_for(gate) > 60
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("ending", ["success", "failure", "refused before the model"])
-async def test_background_work_resumes_after_the_quiet_time(gate, clock, ending):
+async def test_waiting_background_work_continues_as_soon_as_the_person_is_done(gate, monkeypatch, ending):
+    monkeypatch.setattr(background_yield, "LONGEST_HOLD_SECONDS", 30)
     await _ask(gate, PERSON, "person")
+    background = asyncio.create_task(_ask(gate, BACKGROUND))
+    await asyncio.sleep(0.01)
+    assert not background.done()
+
     request = {"litellm_call_id": "person"}
     if ending == "success":
         await gate.async_log_success_event(request, None, None, None)
@@ -64,27 +76,14 @@ async def test_background_work_resumes_after_the_quiet_time(gate, clock, ending)
     else:
         await gate.async_post_call_failure_hook(request, RuntimeError(), PERSON)
 
-    clock.now += QUIET_SECONDS / 2
-    assert await _refused_for(gate) == QUIET_SECONDS / 2
-    clock.now += QUIET_SECONDS / 2
-    await _ask(gate, BACKGROUND)
+    await asyncio.wait_for(background, 1)
 
 
 @pytest.mark.asyncio
-async def test_the_wait_is_always_long_enough_for_hindsight_to_defer(gate, clock):
-    await _ask(gate, PERSON, "person")
-    await gate.async_log_success_event({"litellm_call_id": "person"}, None, None, None)
-    clock.now += QUIET_SECONDS - 1
-
-    assert await _refused_for(gate) > 60
-
-
-@pytest.mark.asyncio
-async def test_one_finished_request_does_not_hide_another_still_running(gate, clock):
+async def test_one_finished_request_does_not_hide_another_still_running(gate):
     await _ask(gate, PERSON, "short")
     await _ask(gate, PERSON, "long")
     await gate.async_log_success_event({"litellm_call_id": "short"}, None, None, None)
-    clock.now += QUIET_SECONDS + 1
 
     await _refused_for(gate)
 
